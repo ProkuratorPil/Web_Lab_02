@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: lab2_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-student}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-student_secure_password}
+      POSTGRES_DB: ${DB_NAME:-wp_labs}
+    ports:
+      - "5432:5432"
+    volumes:
+      - lab2_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-student}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: lab2_app
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-student}
+      DB_PASSWORD: ${DB_PASSWORD:-student_secure_password}
+      DB_NAME: ${DB_NAME:-wp_labs}
+      PORT: 4200
+    ports:
+      - "4200:4200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 4200"
+
+volumes:
+  lab2_postgres:
